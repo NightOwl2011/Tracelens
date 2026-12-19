@@ -1,0 +1,4 @@
+
+# TraceLens Python dependencies
+# Dependencies will be added as each module is implemented.
+# Python standard library is sufficient for the initial setup.
