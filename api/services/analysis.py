@@ -1,0 +1,301 @@
+import json
+import uuid
+
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from joblib import load
+from sklearn.ensemble import IsolationForest
+
+from ml.statistical_baseline import predict_anomalies
+
+from api.services.run_store import RUNS, INCIDENTS
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
+ARTIFACTS_DIR = PROJECT_ROOT / "artifacts"
+
+X_TEST_FILE = PROCESSED_DIR / "X_test.csv"
+TEST_METADATA_FILE = PROCESSED_DIR / "test_metadata.csv"
+
+BASELINE_PROFILE_FILE = (
+    PROCESSED_DIR / "baseline_profile.json"
+)
+
+MODEL_FILE = ARTIFACTS_DIR / "isolation_forest.joblib"
+
+CONFIG_FILE = (
+    ARTIFACTS_DIR / "isolation_forest_config.json"
+)
+
+
+def execute_analysis(
+    dataset_id: str,
+    sample_size: int,
+    random_state: int,
+):
+    """
+    Execute both existing anomaly detectors
+    on a reproducible sample of prepared HDFS features.
+
+    Ground-truth test labels are never loaded.
+    """
+
+    required_files = [
+        X_TEST_FILE,
+        TEST_METADATA_FILE,
+        BASELINE_PROFILE_FILE,
+        MODEL_FILE,
+        CONFIG_FILE,
+    ]
+
+    for file in required_files:
+        if not file.is_file():
+            raise FileNotFoundError(file)
+
+    # Load numerical test features.
+    X_test = pd.read_csv(X_TEST_FILE)
+
+    # Load identifiers only, never ground-truth labels.
+    metadata = pd.read_csv(
+        TEST_METADATA_FILE,
+        usecols=["BlockId"],
+        dtype={"BlockId": "string"},
+    )
+
+    # Load the previously saved statistical profile.
+    profile = json.loads(
+        BASELINE_PROFILE_FILE.read_text(
+            encoding="utf-8"
+        )
+    )
+
+    # Load the previously trained Isolation Forest.
+    model = load(MODEL_FILE)
+
+    config = json.loads(
+        CONFIG_FILE.read_text(
+            encoding="utf-8"
+        )
+    )
+
+    # Verify feature schema.
+    expected_features = config["feature_columns"]
+
+    if X_test.columns.tolist() != expected_features:
+        raise ValueError(
+            "Test feature columns do not match model configuration."
+        )
+
+    if len(X_test) != len(metadata):
+        raise ValueError(
+            "Test features and metadata are misaligned."
+        )
+
+    if metadata["BlockId"].isna().any():
+        raise ValueError("Missing BlockIds detected.")
+
+    if metadata["BlockId"].duplicated().any():
+        raise ValueError("Duplicate BlockIds detected.")
+
+    if not all(
+        pd.api.types.is_numeric_dtype(dtype)
+        for dtype in X_test.dtypes
+    ):
+        raise ValueError("Non-numerical features detected.")
+
+    if X_test.isna().any().any():
+        raise ValueError("Missing numerical values detected.")
+
+    if not np.isfinite(
+        X_test.to_numpy(dtype=float)
+    ).all():
+        raise ValueError("Non-finite values detected.")
+
+    if not isinstance(model, IsolationForest):
+        raise TypeError("Invalid Isolation Forest artifact.")
+
+    if not hasattr(model, "feature_names_in_"):
+        raise ValueError("Model feature schema is unavailable.")
+
+    if list(model.feature_names_in_) != expected_features:
+        raise ValueError("Saved model feature schema mismatch.")
+
+    # Reproducibly select the requested sample.
+    selected_indices = X_test.sample(
+        n=sample_size,
+        random_state=random_state,
+    ).index
+
+    sample_features = (
+        X_test.loc[selected_indices]
+        .reset_index(drop=True)
+    )
+
+    sample_metadata = (
+        metadata.iloc[selected_indices]
+        .reset_index(drop=True)
+    )
+
+    # ==========================================
+    # DETECTOR 1: STATISTICAL BASELINE
+    # ==========================================
+
+    baseline_results = predict_anomalies(
+        sample_features,
+        profile,
+    )
+
+    baseline_predictions = (
+        baseline_results["anomaly_prediction"]
+    )
+
+    baseline_normal = int(
+        (baseline_predictions == "Normal").sum()
+    )
+
+    baseline_anomaly = int(
+        (baseline_predictions == "Anomaly").sum()
+    )
+
+    # ==========================================
+    # DETECTOR 2: ISOLATION FOREST
+    # ==========================================
+
+    raw_predictions = model.predict(
+        sample_features
+    )
+
+    anomaly_scores = -model.score_samples(
+        sample_features
+    )
+
+    decision_scores = model.decision_function(
+        sample_features
+    )
+
+    isolation_predictions = np.where(
+        raw_predictions == -1,
+        "Anomaly",
+        "Normal",
+    )
+
+    isolation_normal = int(
+        (isolation_predictions == "Normal").sum()
+    )
+
+    isolation_anomaly = int(
+        (isolation_predictions == "Anomaly").sum()
+    )
+
+    # ==========================================
+    # COMBINE DETECTIONS
+    # ==========================================
+
+    run_id = str(uuid.uuid4())
+
+    created_at = datetime.now(
+        timezone.utc
+    ).isoformat()
+
+    incidents_created = 0
+
+    for index in range(sample_size):
+
+        statistical_prediction = str(
+            baseline_predictions.iloc[index]
+        )
+
+        isolation_prediction = str(
+            isolation_predictions[index]
+        )
+
+        # An incident is created if either detector flags it.
+        if (
+            statistical_prediction == "Anomaly"
+            or isolation_prediction == "Anomaly"
+        ):
+
+            incident_id = str(uuid.uuid4())
+
+            feature_values = {}
+
+            for column in expected_features:
+
+                value = float(
+                    sample_features.iloc[index][column]
+                )
+
+                feature_values[column] = (
+                    int(value)
+                    if value.is_integer()
+                    else value
+                )
+
+            incident = {
+                "incident_id": incident_id,
+                "run_id": run_id,
+                "block_id": str(
+                    sample_metadata.iloc[index]["BlockId"]
+                ),
+                "statistical_prediction": (
+                    statistical_prediction
+                ),
+                "statistical_rule_count": int(
+                    baseline_results.iloc[index][
+                        "anomaly_rule_count"
+                    ]
+                ),
+                "isolation_forest_prediction": (
+                    isolation_prediction
+                ),
+                "anomaly_score": float(
+                    anomaly_scores[index]
+                ),
+                "decision_function": float(
+                    decision_scores[index]
+                ),
+                "features": feature_values,
+                "created_at": created_at,
+            }
+
+            INCIDENTS[incident_id] = incident
+
+            incidents_created += 1
+
+    # ==========================================
+    # STRUCTURED RUN SUMMARY
+    # ==========================================
+
+    summary = {
+        "records_processed": sample_size,
+
+        "statistical_baseline": {
+            "predicted_normal": baseline_normal,
+            "predicted_anomaly": baseline_anomaly,
+        },
+
+        "isolation_forest": {
+            "predicted_normal": isolation_normal,
+            "predicted_anomaly": isolation_anomaly,
+        },
+
+        "incidents_created": incidents_created,
+    }
+
+    run_record = {
+        "run_id": run_id,
+        "dataset_id": dataset_id,
+        "dataset_source": "LogHub HDFS_v1",
+        "created_at": created_at,
+        "summary": summary,
+    }
+
+    RUNS[run_id] = run_record
+
+    return run_record
