@@ -12,7 +12,7 @@ from sklearn.ensemble import IsolationForest
 
 from ml.statistical_baseline import predict_anomalies
 
-from api.services.run_store import RUNS, INCIDENTS
+from database.repository import save_analysis_run
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -204,6 +204,7 @@ def execute_analysis(
     ).isoformat()
 
     incidents_created = 0
+    incidents = []
 
     for index in range(sample_size):
 
@@ -264,7 +265,7 @@ def execute_analysis(
                 "created_at": created_at,
             }
 
-            INCIDENTS[incident_id] = incident
+            incidents.append(incident)
 
             incidents_created += 1
 
@@ -296,6 +297,25 @@ def execute_analysis(
         "summary": summary,
     }
 
-    RUNS[run_id] = run_record
+    # ==========================================
+# PERSIST DATA IN SQLITE
+# ==========================================
+
+    dataset_record = {
+        "dataset_id": dataset_id,
+        "dataset_source": "LogHub HDFS_v1",
+        "split_name": "test",
+        "total_records": len(X_test),
+        "feature_names": expected_features,
+        "created_at": created_at,
+    }
+
+    save_analysis_run(
+        dataset=dataset_record,
+        run=run_record,
+        sample_size=sample_size,
+        random_state=random_state,
+        incidents=incidents,
+    )
 
     return run_record

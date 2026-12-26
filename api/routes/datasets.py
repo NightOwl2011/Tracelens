@@ -3,6 +3,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import sqlite3
+
+from database.repository import register_dataset
+
 from fastapi import APIRouter, HTTPException
 
 from api.schemas.dataset import (
@@ -145,6 +149,23 @@ def select_dataset(
         .tolist()
     )
 
+        # Persist dataset metadata.
+    try:
+
+        register_dataset({
+            "dataset_id": request.dataset_id,
+            "dataset_source": "LogHub HDFS_v1",
+            "split_name": "test",
+            "total_records": len(X_test),
+            "feature_names": train_columns,
+        })
+
+    except (RuntimeError, sqlite3.Error) as exc:
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to persist dataset metadata.",
+        ) from exc
     return DatasetSelectionResponse(
         status="selected",
         dataset_id=request.dataset_id,

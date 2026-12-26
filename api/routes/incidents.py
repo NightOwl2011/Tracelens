@@ -5,7 +5,11 @@ from api.schemas.incident import (
     IncidentResponse,
 )
 
-from api.services.run_store import INCIDENTS, RUNS
+from database.repository import (
+    get_incident as get_incident_record,
+    list_incidents as fetch_incidents,
+    run_exists,
+)
 
 
 router = APIRouter(
@@ -22,20 +26,18 @@ def list_incidents(
     run_id: str | None = Query(default=None),
 ):
 
-    # Optionally filter by analysis run.
-    if run_id is not None:
+    # Check whether the requested run exists.
+    if run_id is not None and not run_exists(run_id):
 
-        if run_id not in RUNS:
-            raise HTTPException(
-                status_code=404,
-                detail="Analysis run not found.",
-            )
+        raise HTTPException(
+            status_code=404,
+            detail="Analysis run not found.",
+        )
 
-    matching_incidents = [
-        incident
-        for incident in INCIDENTS.values()
-        if run_id is None or incident["run_id"] == run_id
-    ]
+    # Retrieve incidents from SQLite.
+    matching_incidents = fetch_incidents(
+        run_id=run_id
+    )
 
     return IncidentListResponse(
         total=len(matching_incidents),
@@ -49,7 +51,7 @@ def list_incidents(
 )
 def get_incident(incident_id: str):
 
-    incident = INCIDENTS.get(incident_id)
+    incident = get_incident_record(incident_id)
 
     if incident is None:
 
