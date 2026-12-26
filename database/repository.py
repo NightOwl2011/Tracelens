@@ -280,3 +280,125 @@ def get_incident(
         return None
 
     return _incident_to_dict(row)
+
+def update_incident_report(
+    incident_id: str,
+    *,
+    status: str,
+    report: dict[str, Any] | None = None,
+    error_message: str | None = None,
+) -> None:
+    """
+    Update an existing incident report.
+
+    Supported final states:
+        generated: a validated report is available.
+        failed: report generation failed.
+    """
+
+    if status == "generated":
+
+        if report is None:
+            raise ValueError(
+                "A generated report must contain report data."
+            )
+
+        serialized_report = json.dumps(
+            report,
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+
+        error_message = None
+
+    elif status == "failed":
+
+        if report is not None:
+            raise ValueError(
+                "A failed report cannot contain generated report data."
+            )
+
+        if not error_message or not error_message.strip():
+            raise ValueError(
+                "A failure message is required."
+            )
+
+        serialized_report = None
+
+    else:
+
+        raise ValueError(
+            "Status must be 'generated' or 'failed'."
+        )
+
+    updated_at = _utc_now()
+
+    with get_connection() as connection:
+
+        cursor = connection.execute(
+            """
+            UPDATE incident_reports
+
+            SET
+                status = ?,
+                report_json = ?,
+                error_message = ?,
+                updated_at = ?
+
+            WHERE incident_id = ?
+            """,
+            (
+                status,
+                serialized_report,
+                error_message,
+                updated_at,
+                incident_id,
+            ),
+        )
+
+        if cursor.rowcount != 1:
+            raise LookupError(
+                f"Incident not found: {incident_id}"
+            )
+
+
+def get_incident_report(
+    incident_id: str,
+) -> dict[str, Any] | None:
+    """
+    Retrieve an incident's LLM report and generation status.
+    """
+
+    with get_connection() as connection:
+
+        row = connection.execute(
+            """
+            SELECT
+                incident_id,
+                status,
+                report_json,
+                error_message,
+                created_at,
+                updated_at
+
+            FROM incident_reports
+
+            WHERE incident_id = ?
+            """,
+            (incident_id,),
+        ).fetchone()
+
+    if row is None:
+        return None
+
+    result = dict(row)
+
+    report_json = result.pop("report_json")
+
+    result["report"] = (
+        json.loads(report_json)
+        if report_json is not None
+        else None
+    )
+
+    return result
