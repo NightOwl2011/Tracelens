@@ -1,0 +1,51 @@
+﻿{
+  "dataset_name": "TraceLens HDFS Troubleshooting Questions",
+  "version": "0.1.0",
+  "questions": [
+    {
+      "question_id": "Q01",
+      "category": "node_availability",
+      "question": "Several DataNodes have stopped sending heartbeats. What could cause this, and how does the NameNode handle unavailable DataNodes?"
+    },
+    {
+      "question_id": "Q02",
+      "category": "block_replication",
+      "question": "After a DataNode becomes unavailable, why do some HDFS blocks become under-replicated, and how does HDFS restore their replicas?"
+    },
+    {
+      "question_id": "Q03",
+      "category": "safemode",
+      "question": "The NameNode remains in Safemode after startup. What DataNode block reports and filesystem conditions should I investigate?"
+    },
+    {
+      "question_id": "Q04",
+      "category": "filesystem_diagnostics",
+      "question": "How can I identify missing and under-replicated blocks in a particular HDFS directory?"
+    },
+    {
+      "question_id": "Q05",
+      "category": "cluster_diagnostics",
+      "question": "Which HDFS commands can show dead DataNodes and DataNodes undergoing decommissioning?"
+    },
+    {
+      "question_id": "Q06",
+      "category": "block_diagnostics",
+      "question": "How can I inspect the locations of block replicas and identify files with corrupted blocks?"
+    },
+    {
+      "question_id": "Q07",
+      "category": "maintenance",
+      "question": "What is the difference between decommissioning a DataNode and putting it into maintenance mode?"
+    },
+    {
+      "question_id": "Q08",
+      "category": "replication",
+      "question": "A DataNode has remained in decommissioning for a long time. What cluster information should I investigate?"
+    },
+    {
+      "question_id": "Q09",
+      "category": "data_integrity",
+      "question": "An HDFS client reports a checksum mismatch while reading a block. How does HDFS handle corrupted replicas?"
+    }
+  ]
+}

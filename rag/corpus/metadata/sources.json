@@ -1,0 +1,62 @@
+﻿{
+  "corpus_name": "TraceLens HDFS Troubleshooting Knowledge Base",
+  "corpus_version": "0.1.0",
+  "created_date": "2026-12-28",
+  "sources": [
+    {
+      "source_id": "hdfs_architecture_3_5_0",
+      "title": "Apache Hadoop HDFS Architecture",
+      "organization": "Apache Software Foundation",
+      "version": "3.5.0",
+      "url": "https://hadoop.apache.org/docs/r3.5.0/hadoop-project-dist/hadoop-hdfs/HdfsDesign.html",
+      "sections": [
+        "Data Replication",
+        "Safemode",
+        "Robustness",
+        "Data Disk Failure, Heartbeats and Re-Replication",
+        "Data Integrity"
+      ],
+      "attribution": "Apache Hadoop documentation"
+    },
+    {
+      "source_id": "hdfs_user_guide_3_5_0",
+      "title": "Apache Hadoop HDFS Users Guide",
+      "organization": "Apache Software Foundation",
+      "version": "3.5.0",
+      "url": "https://hadoop.apache.org/docs/r3.5.0/hadoop-project-dist/hadoop-hdfs/HdfsUserGuide.html",
+      "sections": [
+        "Safemode",
+        "fsck"
+      ],
+      "attribution": "Apache Hadoop documentation"
+    },
+    {
+      "source_id": "hdfs_commands_3_5_0",
+      "title": "Apache Hadoop HDFS Commands Guide",
+      "organization": "Apache Software Foundation",
+      "version": "3.5.0",
+      "url": "https://hadoop.apache.org/docs/r3.5.0/hadoop-project-dist/hadoop-hdfs/HDFSCommands.html",
+      "sections": [
+        "fsck",
+        "dfsadmin",
+        "dfsadmin -report",
+        "dfsadmin -safemode"
+      ],
+      "attribution": "Apache Hadoop documentation"
+    },
+    {
+      "source_id": "hdfs_datanode_admin_3_5_0",
+      "title": "Apache Hadoop HDFS DataNode Admin Guide",
+      "organization": "Apache Software Foundation",
+      "version": "3.5.0",
+      "url": "https://hadoop.apache.org/docs/r3.5.0/hadoop-project-dist/hadoop-hdfs/HdfsDataNodeAdminGuide.html",
+      "sections": [
+        "Overview",
+        "Host-level settings",
+        "Cluster-level settings",
+        "Metrics"
+      ],
+      "attribution": "Apache Hadoop documentation"
+    }
+  ]
+}

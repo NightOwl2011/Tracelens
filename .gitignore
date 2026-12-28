@@ -37,3 +37,5 @@ artifacts/
 .idea/
 .DS_Store
 Thumbs.db
+# Generated Day 9 corpus output
+rag/corpus/cleaned_text/
