@@ -69,29 +69,30 @@ def remove_source_information(text):
     return "\n".join(cleaned_lines)
 
 
+
 def clean_markdown(text):
-    """Convert Markdown into normalized plain text."""
+    """Convert Markdown into clean text while preserving headings."""
     text = remove_source_information(text)
 
     cleaned_lines = []
-    inside_code_fence = False
 
     for line in text.splitlines():
-
         stripped = line.strip()
 
         # Remove Markdown code-fence markers.
         if stripped.startswith("```"):
-            inside_code_fence = not inside_code_fence
             continue
 
-        # Remove Markdown heading markers.
-        line = re.sub(r"^\s{0,3}#{1,6}\s+", "", line)
+        # Preserve heading levels for section-aware chunking.
+        heading = re.match(r"^\s{0,3}(#{1,6})\s+(.*)$", line)
 
-        # Remove bullet and numbered-list markers.
-        line = re.sub(r"^\s*(?:[-*+]|\d+\.)\s+", "", line)
+        if heading:
+            line = f"{heading.group(1)} {heading.group(2).strip()}"
+        else:
+            # Remove bullet and numbered-list markers.
+            line = re.sub(r"^\s*(?:[-*+]|\d+\.)\s+", "", line)
 
-        # Keep link text but remove link destinations.
+        # Preserve link text, remove link destinations.
         line = re.sub(
             r"\[([^\]]+)\]\([^)]+\)",
             r"\1",
@@ -106,11 +107,11 @@ def clean_markdown(text):
 
         cleaned_lines.append(line)
 
-    # Preserve paragraph separation.
     text = "\n".join(cleaned_lines)
     text = re.sub(r"\n{3,}", "\n\n", text)
 
     return text.strip()
+
 
 
 def prepare_corpus():

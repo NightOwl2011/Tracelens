@@ -39,3 +39,6 @@ artifacts/
 Thumbs.db
 # Generated Day 9 corpus output
 rag/corpus/cleaned_text/
+rag/corpus/chunks/
+# Generated vector database
+rag/vector_store/
