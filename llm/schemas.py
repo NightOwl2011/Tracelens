@@ -19,6 +19,37 @@ class EvidenceCitation(BaseModel):
     )
 
 
+class SourceReference(BaseModel):
+    """
+    Reference to a retrieved troubleshooting passage.
+
+    The LLM supplies the reference ID.
+    TraceLens fills source metadata from ChromaDB.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_reference_id: str = Field(
+        min_length=1,
+        max_length=200,
+    )
+
+    title: str | None = Field(
+        default=None,
+        max_length=250,
+    )
+
+    section: str | None = Field(
+        default=None,
+        max_length=250,
+    )
+
+    url: str | None = Field(
+        default=None,
+        max_length=1000,
+    )
+
+
 class PossibleCause(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
@@ -34,6 +65,11 @@ class PossibleCause(BaseModel):
     )
 
     supporting_evidence_ids: list[str] = Field(
+        default_factory=list,
+        max_length=5,
+    )
+
+    supporting_source_reference_ids: list[str] = Field(
         default_factory=list,
         max_length=5,
     )
@@ -54,6 +90,11 @@ class SuggestedCheck(BaseModel):
     )
 
     related_evidence_ids: list[str] = Field(
+        default_factory=list,
+        max_length=5,
+    )
+
+    related_source_reference_ids: list[str] = Field(
         default_factory=list,
         max_length=5,
     )
@@ -85,6 +126,11 @@ class IncidentReport(BaseModel):
         max_length=15,
     )
 
+    source_references: list[SourceReference] = Field(
+        default_factory=list,
+        max_length=5,
+    )
+
     possible_causes: list[PossibleCause] = Field(
         default_factory=list,
         max_length=5,
@@ -107,6 +153,7 @@ class IncidentReport(BaseModel):
             item.evidence_id
             for item in self.evidence
         }
+
         if (
             self.evidence_assessment == "sufficient"
             and not self.evidence
@@ -115,28 +162,65 @@ class IncidentReport(BaseModel):
                 "Sufficient evidence requires at least one "
                 "evidence citation."
             )
+
         if len(available_ids) != len(self.evidence):
             raise ValueError(
                 "Duplicate evidence references are not allowed."
             )
 
-        referenced_ids = set()
+        available_source_ids = {
+            item.source_reference_id
+            for item in self.source_references
+        }
+
+        if len(available_source_ids) != len(
+            self.source_references
+        ):
+            raise ValueError(
+                "Duplicate source references are not allowed."
+            )
+
+        referenced_evidence_ids = set()
+        referenced_source_ids = set()
 
         for cause in self.possible_causes:
-            referenced_ids.update(
+
+            referenced_evidence_ids.update(
                 cause.supporting_evidence_ids
             )
 
+            referenced_source_ids.update(
+                cause.supporting_source_reference_ids
+            )
+
         for check in self.suggested_checks:
-            referenced_ids.update(
+
+            referenced_evidence_ids.update(
                 check.related_evidence_ids
             )
 
-        unknown_ids = referenced_ids - available_ids
+            referenced_source_ids.update(
+                check.related_source_reference_ids
+            )
 
-        if unknown_ids:
+        unknown_evidence_ids = (
+            referenced_evidence_ids - available_ids
+        )
+
+        if unknown_evidence_ids:
             raise ValueError(
-                f"Unknown evidence references: {sorted(unknown_ids)}"
+                "Unknown evidence references: "
+                f"{sorted(unknown_evidence_ids)}"
+            )
+
+        unknown_source_ids = (
+            referenced_source_ids - available_source_ids
+        )
+
+        if unknown_source_ids:
+            raise ValueError(
+                "Unknown source references: "
+                f"{sorted(unknown_source_ids)}"
             )
 
         if (

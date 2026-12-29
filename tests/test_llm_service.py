@@ -10,13 +10,13 @@ from llm.schemas import IncidentReport
 class FakeLLMClient:
 
     def __init__(self, report=None, error=None):
-
+        self.last_kwargs = None
         self.report = report
         self.error = error
         self.calls = 0
 
     def generate_structured_output(self, **kwargs):
-
+        self.last_kwargs = kwargs
         self.calls += 1
 
         assert kwargs["output_schema"] is IncidentReport
@@ -275,3 +275,278 @@ def test_unknown_run_is_rejected(monkeypatch):
         )
 
     assert client.calls == 0
+def sample_retrieved_passages():
+
+    return [
+        {
+            "chunk_id": "hdfs_chunk_001",
+
+            "document": (
+                "Missing heartbeat messages may indicate "
+                "communication loss or an unavailable DataNode."
+            ),
+
+            "metadata": {
+                "source_id": "hdfs_architecture_3_5_0",
+                "title": "Apache Hadoop HDFS Architecture",
+                "section": "DataNode Heartbeats",
+                "url": "https://hadoop.apache.org/docs/r3.5.0/",
+                "attribution": "Apache Hadoop documentation",
+            },
+
+            "distance": 0.20,
+            "similarity": 0.80,
+        }
+    ]
+
+
+def test_enriches_and_validates_source_references():
+
+    source_id = "source.hdfs_chunk_001"
+
+    report = IncidentReport(
+        summary="A DataNode heartbeat anomaly was observed.",
+        evidence_assessment="sufficient",
+
+        evidence=[
+            {"evidence_id": "log.105"}
+        ],
+
+        source_references=[
+            {
+                "source_reference_id": source_id,
+                "title": "Invented title",
+                "section": "Invented section",
+                "url": "https://example.invalid/",
+            }
+        ],
+
+        possible_causes=[
+            {
+                "hypothesis": "Possible DataNode communication issue.",
+                "reasoning": (
+                    "The original log contains a missing heartbeat "
+                    "observation."
+                ),
+                "supporting_evidence_ids": ["log.105"],
+                "supporting_source_reference_ids": [source_id],
+            }
+        ],
+
+        suggested_checks=[
+            {
+                "check": "Inspect DataNode heartbeat connectivity.",
+                "purpose": "Check communication with the NameNode.",
+                "related_evidence_ids": ["log.105"],
+                "related_source_reference_ids": [source_id],
+            }
+        ],
+
+        uncertainty="The actual root cause is not confirmed.",
+    )
+
+    client = FakeLLMClient(report=report)
+
+    result = service.generate_incident_report(
+        incident=sample_incident(),
+        log_evidence=sample_log(),
+        llm_client=client,
+        question="Investigate the missing DataNode heartbeat.",
+        retrieved_passages=sample_retrieved_passages(),
+    )
+
+    # Verify actual ChromaDB metadata replaced model-generated values.
+    source = result.source_references[0]
+
+    assert source.source_reference_id == source_id
+
+    assert source.title == "Apache Hadoop HDFS Architecture"
+
+    assert source.section == "DataNode Heartbeats"
+
+    assert source.url == "https://hadoop.apache.org/docs/r3.5.0/"
+
+    # Verify source references remain attached to the explanation.
+    assert (
+        result.possible_causes[0].supporting_source_reference_ids
+        == [source_id]
+    )
+
+    assert (
+        result.suggested_checks[0].related_source_reference_ids
+        == [source_id]
+    )
+
+    # Verify the LLM received the investigation question and RAG context.
+    assert (
+        "Investigate the missing DataNode heartbeat."
+        in client.last_kwargs["prompt"]
+    )
+
+    assert (
+        "Missing heartbeat messages"
+        in client.last_kwargs["prompt"]
+    )
+
+
+def test_rejects_fabricated_source_reference():
+
+    report = IncidentReport(
+        summary="A possible anomaly was detected.",
+        evidence_assessment="sufficient",
+
+        evidence=[
+            {"evidence_id": "log.105"}
+        ],
+
+        source_references=[
+            {
+                "source_reference_id": "source.not_retrieved"
+            }
+        ],
+
+        possible_causes=[],
+        suggested_checks=[],
+
+        uncertainty="The root cause is not confirmed.",
+    )
+
+    client = FakeLLMClient(report=report)
+
+    with pytest.raises(LLMResponseError):
+
+        service.generate_incident_report(
+            incident=sample_incident(),
+            log_evidence=sample_log(),
+            llm_client=client,
+            retrieved_passages=sample_retrieved_passages(),
+        )
+
+def test_reports_for_run_reuses_rag_resources_once(
+    monkeypatch,
+):
+
+    incident_one = sample_incident()
+
+    incident_two = sample_incident().copy()
+    incident_two["incident_id"] = "incident-002"
+
+    incidents = [
+        incident_one,
+        incident_two,
+    ]
+
+    report = make_report()
+
+    client = FakeLLMClient(report=report)
+
+    loader_calls = []
+    retrieval_calls = []
+    database_updates = []
+
+    fake_model = object()
+    fake_chroma_client = object()
+    fake_collection = object()
+
+    monkeypatch.setattr(
+        service,
+        "run_exists",
+        lambda run_id: True,
+    )
+
+    monkeypatch.setattr(
+        service,
+        "list_incidents",
+        lambda run_id=None: incidents,
+    )
+
+    monkeypatch.setattr(
+        service,
+        "extract_block_evidence",
+        lambda **kwargs: {
+            "blk_123": sample_log()
+        },
+    )
+
+    monkeypatch.setattr(
+        service,
+        "update_incident_report",
+        lambda incident_id, **kwargs:
+            database_updates.append(
+                (incident_id, kwargs)
+            ),
+    )
+
+    def fake_loader():
+
+        loader_calls.append(True)
+
+        return (
+            fake_model,
+            fake_chroma_client,
+            fake_collection,
+        )
+
+    def fake_retriever(
+        incident,
+        log_evidence,
+        model,
+        collection,
+    ):
+
+        retrieval_calls.append({
+            "incident_id": incident["incident_id"],
+            "model": model,
+            "collection": collection,
+        })
+
+        return {
+            "query": (
+                f"Investigate incident "
+                f"{incident['incident_id']}"
+            ),
+
+            "passages": sample_retrieved_passages(),
+        }
+
+    results = service.generate_reports_for_run(
+        run_id="run-001",
+        llm_client=client,
+        log_path="unused-test-path",
+        retrieval_resources_loader=fake_loader,
+        incident_retriever=fake_retriever,
+    )
+
+    # Two incidents produced two reports.
+    assert len(results) == 2
+
+    assert all(
+        result["status"] == "generated"
+        for result in results
+    )
+
+    # Model and ChromaDB resources loaded only once.
+    assert len(loader_calls) == 1
+
+    # Retrieval executed independently for each incident.
+    assert len(retrieval_calls) == 2
+
+    assert all(
+        call["model"] is fake_model
+        for call in retrieval_calls
+    )
+
+    assert all(
+        call["collection"] is fake_collection
+        for call in retrieval_calls
+    )
+
+    # Two LLM calls and two persisted reports.
+    assert client.calls == 2
+
+    assert len(database_updates) == 2
+
+    # The retrieved context reached the LLM.
+    assert "Missing heartbeat messages" in (
+        client.last_kwargs["prompt"]
+    )
