@@ -1,0 +1,60 @@
+
+{
+  "audit_version": "1.0",
+  "evaluation_date": "2026-12-31",
+  "audits": [
+    {
+      "incident_id": "72c350a6-513b-43c6-b16f-4a827c20426e",
+      "generation_method": "real_gemini",
+      "evidence_assessment": "insufficient",
+      "checks": {
+        "original_log_evidence_accuracy": true,
+        "evidence_references_valid": true,
+        "source_references_retrieved": true,
+        "source_metadata_accuracy": true,
+        "uncertainty_explicit": true,
+        "unsupported_root_cause_asserted": false
+      },
+      "source_citation_findings": [
+        {
+          "source_reference_id": "source.hdfs_architecture_3_5_0_chunk_001",
+          "finding": "Retrieved and relevant to general DataNode heartbeat troubleshooting."
+        },
+        {
+          "source_reference_id": "source.hdfs_architecture_3_5_0_chunk_002",
+          "finding": "Retrieved and relevant to block re-replication checks."
+        },
+        {
+          "source_reference_id": "source.hdfs_architecture_3_5_0_chunk_005",
+          "finding": "Retrieved and relevant to general HDFS troubleshooting interpretation."
+        },
+        {
+          "source_reference_id": "source.hdfs_user_guide_3_5_0_chunk_004",
+          "finding": "Retrieved and relevant to filesystem diagnostic checks."
+        }
+      ],
+      "limitations": [
+        "Retrieved documentation does not establish the underlying cause of the writeBlock IOException.",
+        "The recommendation to inspect additional client and DataNode logs has no direct retrieved-source citation."
+      ],
+      "verdict": "Grounded with explicit uncertainty; no confirmed root cause."
+    },
+    {
+      "incident_id": "de0d3030-a1e6-4b2c-af89-4335f7232982",
+      "generation_method": "mocked_llm",
+      "evidence_assessment": "insufficient",
+      "checks": {
+        "original_log_evidence_accuracy": true,
+        "evidence_references_valid": true,
+        "source_references_retrieved": true,
+        "source_metadata_accuracy": true,
+        "uncertainty_explicit": true,
+        "unsupported_root_cause_asserted": false
+      },
+      "limitations": [
+        "The report was generated with a mock LLM, not Gemini."
+      ],
+      "verdict": "Correct abstention; zero possible causes."
+    }
+  ]
+}

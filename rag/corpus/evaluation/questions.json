@@ -1,51 +1,232 @@
-﻿{
-  "dataset_name": "TraceLens HDFS Troubleshooting Questions",
-  "version": "0.1.0",
+﻿
+{
+  "dataset_name": "TraceLens HDFS Troubleshooting Evaluation Dataset",
+  "version": "0.2.0",
+  "labeling_method": "Manual relevance labels assigned from inspection of the 21 corpus chunks before retrieval evaluation.",
+  "evaluation_level": "chunk",
   "questions": [
     {
       "question_id": "Q01",
       "category": "node_availability",
-      "question": "Several DataNodes have stopped sending heartbeats. What could cause this, and how does the NameNode handle unavailable DataNodes?"
+      "question": "Several DataNodes have stopped sending heartbeats. What could cause this, and how does the NameNode handle unavailable DataNodes?",
+      "expected_source_ids": ["hdfs_architecture_3_5_0"],
+      "expected_chunk_ids": [
+        "hdfs_architecture_3_5_0_chunk_001",
+        "hdfs_architecture_3_5_0_chunk_005",
+        "hdfs_architecture_3_5_0_chunk_006"
+      ]
     },
     {
       "question_id": "Q02",
       "category": "block_replication",
-      "question": "After a DataNode becomes unavailable, why do some HDFS blocks become under-replicated, and how does HDFS restore their replicas?"
+      "question": "After a DataNode becomes unavailable, why do some HDFS blocks become under-replicated, and how does HDFS restore their replicas?",
+      "expected_source_ids": ["hdfs_architecture_3_5_0"],
+      "expected_chunk_ids": [
+        "hdfs_architecture_3_5_0_chunk_002",
+        "hdfs_architecture_3_5_0_chunk_005"
+      ]
     },
     {
       "question_id": "Q03",
       "category": "safemode",
-      "question": "The NameNode remains in Safemode after startup. What DataNode block reports and filesystem conditions should I investigate?"
+      "question": "The NameNode remains in Safemode after startup. What DataNode block reports and filesystem conditions should I investigate?",
+      "expected_source_ids": ["hdfs_user_guide_3_5_0"],
+      "expected_chunk_ids": [
+        "hdfs_user_guide_3_5_0_chunk_001",
+        "hdfs_user_guide_3_5_0_chunk_004",
+        "hdfs_user_guide_3_5_0_chunk_005"
+      ]
     },
     {
       "question_id": "Q04",
       "category": "filesystem_diagnostics",
-      "question": "How can I identify missing and under-replicated blocks in a particular HDFS directory?"
+      "question": "How can I identify missing and under-replicated blocks in a particular HDFS directory?",
+      "expected_source_ids": [
+        "hdfs_user_guide_3_5_0",
+        "hdfs_commands_3_5_0"
+      ],
+      "expected_chunk_ids": [
+        "hdfs_user_guide_3_5_0_chunk_002",
+        "hdfs_user_guide_3_5_0_chunk_004",
+        "hdfs_commands_3_5_0_chunk_001"
+      ]
     },
     {
       "question_id": "Q05",
       "category": "cluster_diagnostics",
-      "question": "Which HDFS commands can show dead DataNodes and DataNodes undergoing decommissioning?"
+      "question": "Which HDFS commands can show dead DataNodes and DataNodes undergoing decommissioning?",
+      "expected_source_ids": [
+        "hdfs_commands_3_5_0",
+        "hdfs_datanode_admin_3_5_0"
+      ],
+      "expected_chunk_ids": [
+        "hdfs_commands_3_5_0_chunk_002",
+        "hdfs_commands_3_5_0_chunk_003",
+        "hdfs_datanode_admin_3_5_0_chunk_004"
+      ]
     },
     {
       "question_id": "Q06",
       "category": "block_diagnostics",
-      "question": "How can I inspect the locations of block replicas and identify files with corrupted blocks?"
+      "question": "How can I inspect the locations of block replicas and identify files with corrupted blocks?",
+      "expected_source_ids": ["hdfs_commands_3_5_0"],
+      "expected_chunk_ids": [
+        "hdfs_commands_3_5_0_chunk_001",
+        "hdfs_commands_3_5_0_chunk_003"
+      ]
     },
     {
       "question_id": "Q07",
       "category": "maintenance",
-      "question": "What is the difference between decommissioning a DataNode and putting it into maintenance mode?"
+      "question": "What is the difference between decommissioning a DataNode and putting it into maintenance mode?",
+      "expected_source_ids": ["hdfs_datanode_admin_3_5_0"],
+      "expected_chunk_ids": [
+        "hdfs_datanode_admin_3_5_0_chunk_001",
+        "hdfs_datanode_admin_3_5_0_chunk_002",
+        "hdfs_datanode_admin_3_5_0_chunk_003",
+        "hdfs_datanode_admin_3_5_0_chunk_006"
+      ]
     },
     {
       "question_id": "Q08",
       "category": "replication",
-      "question": "A DataNode has remained in decommissioning for a long time. What cluster information should I investigate?"
+      "question": "A DataNode has remained in decommissioning for a long time. What cluster information should I investigate?",
+      "expected_source_ids": [
+        "hdfs_datanode_admin_3_5_0",
+        "hdfs_commands_3_5_0"
+      ],
+      "expected_chunk_ids": [
+        "hdfs_datanode_admin_3_5_0_chunk_002",
+        "hdfs_datanode_admin_3_5_0_chunk_005",
+        "hdfs_commands_3_5_0_chunk_002"
+      ]
     },
     {
       "question_id": "Q09",
       "category": "data_integrity",
-      "question": "An HDFS client reports a checksum mismatch while reading a block. How does HDFS handle corrupted replicas?"
+      "question": "An HDFS client reports a checksum mismatch while reading a block. How does HDFS handle corrupted replicas?",
+      "expected_source_ids": ["hdfs_architecture_3_5_0"],
+      "expected_chunk_ids": [
+        "hdfs_architecture_3_5_0_chunk_004",
+        "hdfs_architecture_3_5_0_chunk_005"
+      ]
+    },
+    {
+      "question_id": "Q10",
+      "category": "heartbeat_timeout",
+      "question": "Why does HDFS use a conservatively long heartbeat timeout before marking a DataNode as dead, and what happens during that period?",
+      "expected_source_ids": ["hdfs_architecture_3_5_0"],
+      "expected_chunk_ids": [
+        "hdfs_architecture_3_5_0_chunk_001",
+        "hdfs_architecture_3_5_0_chunk_003"
+      ]
+    },
+    {
+      "question_id": "Q11",
+      "category": "network_partition",
+      "question": "Does a missing DataNode heartbeat prove that the physical server has failed, or could a network partition explain it?",
+      "expected_source_ids": ["hdfs_architecture_3_5_0"],
+      "expected_chunk_ids": [
+        "hdfs_architecture_3_5_0_chunk_001",
+        "hdfs_architecture_3_5_0_chunk_006"
+      ]
+    },
+    {
+      "question_id": "Q12",
+      "category": "rereplication_triggers",
+      "question": "What conditions can cause HDFS to initiate block re-replication?",
+      "expected_source_ids": ["hdfs_architecture_3_5_0"],
+      "expected_chunk_ids": [
+        "hdfs_architecture_3_5_0_chunk_002",
+        "hdfs_architecture_3_5_0_chunk_005"
+      ]
+    },
+    {
+      "question_id": "Q13",
+      "category": "checksum_recovery",
+      "question": "When a client detects a checksum mismatch while reading an HDFS block, how can it obtain valid data from another replica?",
+      "expected_source_ids": ["hdfs_architecture_3_5_0"],
+      "expected_chunk_ids": [
+        "hdfs_architecture_3_5_0_chunk_004"
+      ]
+    },
+    {
+      "question_id": "Q14",
+      "category": "fsck_limitations",
+      "question": "Does the HDFS fsck command automatically repair missing or under-replicated blocks, and what are its limitations?",
+      "expected_source_ids": ["hdfs_user_guide_3_5_0"],
+      "expected_chunk_ids": [
+        "hdfs_user_guide_3_5_0_chunk_002",
+        "hdfs_user_guide_3_5_0_chunk_005"
+      ]
+    },
+    {
+      "question_id": "Q15",
+      "category": "safemode_commands",
+      "question": "Which commands can check the NameNode Safemode status, and how can an administrator enter or leave Safemode?",
+      "expected_source_ids": [
+        "hdfs_user_guide_3_5_0",
+        "hdfs_commands_3_5_0"
+      ],
+      "expected_chunk_ids": [
+        "hdfs_user_guide_3_5_0_chunk_001",
+        "hdfs_user_guide_3_5_0_chunk_003",
+        "hdfs_commands_3_5_0_chunk_002"
+      ]
+    },
+    {
+      "question_id": "Q16",
+      "category": "datanode_states",
+      "question": "What is the difference between DataNode liveness states such as LIVE and DEAD and administrative states such as DECOMMISSIONED and IN_MAINTENANCE?",
+      "expected_source_ids": ["hdfs_datanode_admin_3_5_0"],
+      "expected_chunk_ids": [
+        "hdfs_datanode_admin_3_5_0_chunk_001",
+        "hdfs_datanode_admin_3_5_0_chunk_006"
+      ]
+    },
+    {
+      "question_id": "Q17",
+      "category": "decommission_lifecycle",
+      "question": "What happens to a DataNode's block replicas during the decommissioning process, and when can the node be shut down?",
+      "expected_source_ids": ["hdfs_datanode_admin_3_5_0"],
+      "expected_chunk_ids": [
+        "hdfs_datanode_admin_3_5_0_chunk_001",
+        "hdfs_datanode_admin_3_5_0_chunk_002"
+      ]
+    },
+    {
+      "question_id": "Q18",
+      "category": "maintenance_lifecycle",
+      "question": "How does a DataNode transition into and out of maintenance mode, and what replication conditions apply?",
+      "expected_source_ids": ["hdfs_datanode_admin_3_5_0"],
+      "expected_chunk_ids": [
+        "hdfs_datanode_admin_3_5_0_chunk_003",
+        "hdfs_datanode_admin_3_5_0_chunk_006"
+      ]
+    },
+    {
+      "question_id": "Q19",
+      "category": "maintenance_diagnostics",
+      "question": "Which HDFS commands can show DataNodes entering maintenance or already in maintenance, and inspect maintenance state for a filesystem path?",
+      "expected_source_ids": ["hdfs_datanode_admin_3_5_0"],
+      "expected_chunk_ids": [
+        "hdfs_datanode_admin_3_5_0_chunk_004"
+      ]
+    },
+    {
+      "question_id": "Q20",
+      "category": "prolonged_decommissioning",
+      "question": "A DataNode remains in decommissioning longer than expected. Which replication progress, cluster configuration and operational information should be checked?",
+      "expected_source_ids": [
+        "hdfs_datanode_admin_3_5_0",
+        "hdfs_commands_3_5_0"
+      ],
+      "expected_chunk_ids": [
+        "hdfs_datanode_admin_3_5_0_chunk_002",
+        "hdfs_datanode_admin_3_5_0_chunk_005",
+        "hdfs_commands_3_5_0_chunk_002",
+        "hdfs_commands_3_5_0_chunk_003"
+      ]
     }
   ]
 }

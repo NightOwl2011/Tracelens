@@ -42,3 +42,5 @@ rag/corpus/cleaned_text/
 rag/corpus/chunks/
 # Generated vector database
 rag/vector_store/
+# Generated RAG evaluation results and experiment databases
+rag/evaluation_results/

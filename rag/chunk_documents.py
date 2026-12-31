@@ -32,31 +32,53 @@ def count_tokens(text, tokenizer):
     return len(encoded["input_ids"])
 
 
-def exceeds_limit(text, tokenizer):
+def exceeds_limit(
+    text,
+    tokenizer,
+    max_chars=MAX_CHARS,
+    max_tokens=MAX_TOKENS,
+):
     return (
-        len(text) > MAX_CHARS
-        or count_tokens(text, tokenizer) > MAX_TOKENS
+        len(text) > max_chars
+        or count_tokens(text, tokenizer) > max_tokens
     )
 
 
-def split_long_sentence(sentence, tokenizer):
-    """Split an unusually long sentence at word boundaries."""
+def split_long_sentence(
+    sentence,
+    tokenizer,
+    max_chars=MAX_CHARS,
+    max_tokens=MAX_TOKENS,
+):
+    """Split a long sentence at word boundaries."""
+
     words = sentence.split()
 
     pieces = []
     current = []
 
     for word in words:
+
         candidate = " ".join(current + [word])
 
-        if current and exceeds_limit(candidate, tokenizer):
+        if current and exceeds_limit(
+            candidate,
+            tokenizer,
+            max_chars,
+            max_tokens,
+        ):
             pieces.append(" ".join(current))
             current = [word]
 
         else:
             current.append(word)
 
-        if exceeds_limit(word, tokenizer):
+        if exceeds_limit(
+            word,
+            tokenizer,
+            max_chars,
+            max_tokens,
+        ):
             raise ValueError(
                 f"Individual word exceeds chunk limits: {word}"
             )
@@ -67,21 +89,33 @@ def split_long_sentence(sentence, tokenizer):
     return pieces
 
 
-def get_overlap(text):
+def get_overlap(
+    text,
+    overlap_chars=OVERLAP_CHARS,
+):
     """Get the final words of a chunk for contextual overlap."""
-    overlap = text[-OVERLAP_CHARS:]
 
-    # Avoid starting halfway through a word.
+    overlap = text[-overlap_chars:]
+
     if " " in overlap:
         overlap = overlap.split(" ", 1)[1]
 
     return overlap.strip()
 
 
-def split_into_chunks(section_text, tokenizer):
+def split_into_chunks(
+    section_text,
+    tokenizer,
+    max_chars=MAX_CHARS,
+    overlap_chars=OVERLAP_CHARS,
+    max_tokens=MAX_TOKENS,
+):
     """Create overlapping chunks within one document section."""
 
-    paragraphs = re.split(r"\n\s*\n", section_text.strip())
+    paragraphs = re.split(
+        r"\n\s*\n",
+        section_text.strip(),
+    )
 
     chunks = []
     current_parts = []
@@ -95,46 +129,70 @@ def split_into_chunks(section_text, tokenizer):
 
         sentences = re.split(
             r"(?<=[.!?])\s+",
-            paragraph
+            paragraph,
         )
 
         units = []
 
         for sentence in sentences:
+
             sentence = sentence.strip()
 
             if not sentence:
                 continue
 
-            if exceeds_limit(sentence, tokenizer):
+            if exceeds_limit(
+                sentence,
+                tokenizer,
+                max_chars,
+                max_tokens,
+            ):
+
                 units.extend(
-                    split_long_sentence(sentence, tokenizer)
+                    split_long_sentence(
+                        sentence,
+                        tokenizer,
+                        max_chars,
+                        max_tokens,
+                    )
                 )
+
             else:
                 units.append(sentence)
 
         for unit in units:
 
             candidate_parts = current_parts + [unit]
+
             candidate = "\n\n".join(candidate_parts)
 
             if current_parts and exceeds_limit(
-                candidate, tokenizer
+                candidate,
+                tokenizer,
+                max_chars,
+                max_tokens,
             ):
 
                 previous = "\n\n".join(current_parts)
 
                 chunks.append(previous)
 
-                overlap = get_overlap(previous)
+                overlap = get_overlap(
+                    previous,
+                    overlap_chars,
+                )
 
-                current_parts = [overlap] if overlap else []
+                current_parts = (
+                    [overlap] if overlap else []
+                )
 
-                # Keep overlap only when it fits with the next unit.
                 while current_parts and exceeds_limit(
                     "\n\n".join(current_parts + [unit]),
-                    tokenizer
+                    tokenizer,
+                    max_chars,
+                    max_tokens,
                 ):
+
                     current_parts = current_parts[1:]
 
                 current_parts.append(unit)
