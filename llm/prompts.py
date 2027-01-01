@@ -64,7 +64,12 @@ STRICT RULES:
     If original log evidence is unavailable or inadequate for
     causal diagnosis, classify the assessment as insufficient
     and return no possible causes.
-
+16. If no troubleshooting passages are retrieved, state that no
+    relevant documentation was available. Never invent or cite
+    documentation sources. Continue using original incident evidence
+    where appropriate. If that evidence is inadequate for diagnosis,
+    classify the assessment as insufficient and return no possible
+    causes.
 Return only the structured response matching the supplied schema.
 """
 
@@ -331,6 +336,11 @@ def build_incident_prompt(
                 "When log evidence is unavailable or inadequate "
                 "for causal diagnosis, classify the assessment "
                 "as insufficient and return no possible causes."
+            ),
+            "retrieval_availability_rule": (
+                "When no troubleshooting passages are retrieved, "
+                "state that no relevant documentation was available. "
+                "Do not invent or cite documentation sources."
             ),
         },
     }

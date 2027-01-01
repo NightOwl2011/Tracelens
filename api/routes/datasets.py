@@ -1,5 +1,5 @@
 from pathlib import Path
-
+import logging
 import numpy as np
 import pandas as pd
 
@@ -14,7 +14,16 @@ from api.schemas.dataset import (
     DatasetSelectionResponse,
 )
 
+logger = logging.getLogger(__name__)
 
+
+def _dataset_error(status_code: int, detail: str) -> HTTPException:
+    logger.error(
+        "Dataset selection failed (HTTP %s): %s",
+        status_code,
+        detail,
+    )
+    return HTTPException(status_code=status_code, detail=detail)
 router = APIRouter(
     prefix="/datasets",
     tags=["Datasets"],
@@ -33,6 +42,7 @@ TEST_METADATA_FILE = (
 )
 
 
+
 @router.post(
     "/select",
     response_model=DatasetSelectionResponse,
@@ -47,44 +57,93 @@ def select_dataset(
         TEST_METADATA_FILE,
     ]
 
+    # Validate file availability and format.
     for file in required_files:
 
         if not file.is_file():
-            raise HTTPException(
+            raise _dataset_error(
                 status_code=503,
                 detail=f"Required dataset file unavailable: {file.name}",
             )
 
+        if file.suffix.lower() != ".csv":
+            raise _dataset_error(
+                status_code=500,
+                detail=f"Unsupported dataset file format: {file.name}",
+            )
+
+    # Load and validate dataset files.
     try:
 
-        # Load training feature names for schema verification.
         train_columns = pd.read_csv(
             X_TRAIN_FILE,
             nrows=0,
         ).columns.tolist()
 
-        # Load held-out test features.
         X_test = pd.read_csv(X_TEST_FILE)
 
-        # Load identifiers only.
-        # Ground-truth labels are deliberately excluded.
+        metadata_columns = pd.read_csv(
+            TEST_METADATA_FILE,
+            nrows=0,
+        ).columns.tolist()
+
+        if "BlockId" not in metadata_columns:
+            raise _dataset_error(
+                status_code=500,
+                detail="Dataset metadata is missing the required BlockId field.",
+            )
+
         metadata = pd.read_csv(
             TEST_METADATA_FILE,
             usecols=["BlockId"],
             dtype={"BlockId": "string"},
+            keep_default_na=False,
+            skip_blank_lines=False,
         )
 
-    except (OSError, pd.errors.ParserError) as exc:
-
-        raise HTTPException(
+    except pd.errors.EmptyDataError as exc:
+        logger.exception(
+            "Prepared dataset file is empty or has no valid header."
+        )
+        raise _dataset_error(
             status_code=500,
-            detail="Unable to load the prepared dataset.",
+            detail="A prepared dataset file is empty or has no valid header.",
+        ) from exc
+    except (
+        OSError,
+        pd.errors.ParserError,
+        UnicodeDecodeError,
+    ) as exc:
+        logger.exception(
+            "Unable to read prepared dataset files."
+        )
+
+        raise _dataset_error(
+            status_code=500,
+            detail="Unable to read the prepared dataset files.",
         ) from exc
 
     # Validate feature schema.
-    if X_test.columns.tolist() != train_columns:
+    if not train_columns or len(train_columns) != len(set(train_columns)):
+        raise _dataset_error(
+            status_code=500,
+            detail="Training dataset schema is empty or contains duplicate columns.",
+        )
 
-        raise HTTPException(
+    if X_test.empty:
+        raise _dataset_error(
+            status_code=500,
+            detail="Prepared test dataset contains no records.",
+        )
+
+    if metadata.empty:
+        raise _dataset_error(
+            status_code=500,
+            detail="Dataset metadata contains no records.",
+        )
+
+    if X_test.columns.tolist() != train_columns:
+        raise _dataset_error(
             status_code=500,
             detail="Training and test feature schemas differ.",
         )
@@ -94,15 +153,13 @@ def select_dataset(
         pd.api.types.is_numeric_dtype(dtype)
         for dtype in X_test.dtypes
     ):
-
-        raise HTTPException(
+        raise _dataset_error(
             status_code=500,
             detail="Non-numerical features detected.",
         )
 
     if X_test.isna().any().any():
-
-        raise HTTPException(
+        raise _dataset_error(
             status_code=500,
             detail="Missing values detected in test features.",
         )
@@ -110,32 +167,40 @@ def select_dataset(
     if not np.isfinite(
         X_test.to_numpy(dtype=float)
     ).all():
-
-        raise HTTPException(
+        raise _dataset_error(
             status_code=500,
             detail="Non-finite values detected in test features.",
         )
 
     # Validate metadata alignment.
     if len(X_test) != len(metadata):
-
-        raise HTTPException(
+        raise _dataset_error(
             status_code=500,
             detail="Test features and metadata are misaligned.",
         )
 
-    if metadata["BlockId"].isna().any():
+    block_ids = metadata["BlockId"]
 
-        raise HTTPException(
+    if block_ids.isna().any() or block_ids.str.strip().eq("").any():
+        raise _dataset_error(
             status_code=500,
-            detail="Missing BlockIds detected.",
+            detail="Missing or empty BlockIds detected.",
         )
 
-    if metadata["BlockId"].duplicated().any():
-
-        raise HTTPException(
+    if block_ids.duplicated().any():
+        raise _dataset_error(
             status_code=500,
             detail="Duplicate BlockIds detected.",
+        )
+
+    # Validate requested sample size against available records.
+    if request.sample_size > len(X_test):
+        raise _dataset_error(
+            status_code=422,
+            detail=(
+                f"Requested sample size {request.sample_size} "
+                f"exceeds available records {len(X_test)}."
+            ),
         )
 
     # Select a reproducible sample.
@@ -145,11 +210,10 @@ def select_dataset(
     ).index
 
     selected_block_ids = (
-        metadata.iloc[selected_indices]["BlockId"]
-        .tolist()
+        metadata.iloc[selected_indices]["BlockId"].tolist()
     )
 
-        # Persist dataset metadata.
+    # Persist dataset metadata.
     try:
 
         register_dataset({
@@ -161,11 +225,15 @@ def select_dataset(
         })
 
     except (RuntimeError, sqlite3.Error) as exc:
+        logger.exception(
+            "Unable to persist selected dataset metadata."
+        )
 
-        raise HTTPException(
+        raise _dataset_error(
             status_code=500,
             detail="Unable to persist dataset metadata.",
         ) from exc
+
     return DatasetSelectionResponse(
         status="selected",
         dataset_id=request.dataset_id,

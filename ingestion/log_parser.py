@@ -4,7 +4,6 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
 
 
 # Expected HDFS log structure:
@@ -71,6 +70,14 @@ class HDFSLogParser:
 
         fields = match.groupdict()
 
+        # Reject missing or whitespace-only components.
+        if not fields["component"].strip():
+            return None, ParseIssue(
+                line_number,
+                line,
+                "Missing log component"
+            )
+
         if not fields["message"].strip():
             return None, ParseIssue(
                 line_number,
@@ -113,13 +120,50 @@ class HDFSLogParser:
 
     def iter_file(self, file_path, limit=None):
         """
-        Process the file line by line.
+        Process an HDFS log file line by line.
 
-        Does not load all 11 million raw log lines into memory.
+        Validates the input file before reading.
+        Does not load the entire file into memory.
         """
 
         path = Path(file_path)
 
+        # Check whether the path exists.
+        if not path.exists():
+            raise FileNotFoundError(
+                f"HDFS log file not found: {path}"
+            )
+
+        # Reject directories and other non-file paths.
+        if not path.is_file():
+            raise ValueError(
+                f"Log path must point to a regular file: {path}"
+            )
+
+        # Accept only .log files.
+        if path.suffix.lower() != ".log":
+            raise ValueError(
+                f"Unsupported file type: {path.suffix}. "
+                "Expected a .log file."
+            )
+
+        # Reject zero-byte files.
+        if path.stat().st_size == 0:
+            raise ValueError(
+                f"HDFS log file is empty: {path}"
+            )
+
+        # Validate the optional line limit.
+        if limit is not None and (
+            not isinstance(limit, int)
+            or isinstance(limit, bool)
+            or limit < 1
+        ):
+            raise ValueError(
+                "limit must be a positive integer."
+            )
+
+        # Stream the file instead of loading it entirely.
         with path.open(
             "r",
             encoding="utf-8",
@@ -147,9 +191,6 @@ def main():
     )
 
     parser = HDFSLogParser()
-
-    if not log_file.exists():
-        raise FileNotFoundError(log_file)
 
     total = 0
     valid = 0
@@ -189,6 +230,7 @@ def main():
     print("Entries without block IDs:", without_block_id)
 
     print("\nLog level distribution:")
+
     for level, count in sorted(level_counts.items()):
         print(f"{level}: {count}")
 

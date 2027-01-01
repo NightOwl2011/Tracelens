@@ -262,3 +262,75 @@ def test_load_retrieval_resources_rejects_empty_collection(
     with pytest.raises(ValueError, match="collection is empty"):
 
         query_module.load_retrieval_resources()
+@pytest.mark.parametrize("query", [None, 123])
+def test_retrieve_rejects_non_string_query(query):
+
+    with pytest.raises(TypeError, match="Query must be a string"):
+
+        query_module.retrieve(
+            query=query,
+            model=object(),
+            collection=object(),
+        )
+
+
+@pytest.mark.parametrize("top_k", [0, -1])
+def test_retrieve_rejects_non_positive_top_k(top_k):
+
+    with pytest.raises(ValueError, match="positive integer"):
+
+        query_module.retrieve(
+            query="HDFS DataNode issue",
+            model=object(),
+            collection=object(),
+            top_k=top_k,
+        )
+
+
+@pytest.mark.parametrize("top_k", [1.5, "5", True])
+def test_retrieve_rejects_invalid_top_k_type(top_k):
+
+    with pytest.raises(TypeError, match="positive integer"):
+
+        query_module.retrieve(
+            query="HDFS DataNode issue",
+            model=object(),
+            collection=object(),
+            top_k=top_k,
+        )
+
+
+def test_retrieve_handles_no_matching_passages():
+
+    class FakeEmbedding:
+
+        shape = (384,)
+
+        def tolist(self):
+            return [0.0] * 384
+
+    class FakeModel:
+
+        def encode(self, *args, **kwargs):
+            return [FakeEmbedding()]
+
+    class FakeCollection:
+
+        def count(self):
+            return 10
+
+        def query(self, **kwargs):
+            return {
+                "ids": [[]],
+                "documents": [[]],
+                "metadatas": [[]],
+                "distances": [[]],
+            }
+
+    result = query_module.retrieve(
+        query="Unrelated troubleshooting query",
+        model=FakeModel(),
+        collection=FakeCollection(),
+    )
+
+    assert result == []

@@ -46,16 +46,27 @@ def load_questions():
 def retrieve(query, model, collection, top_k=TOP_K):
     """Embed a query and retrieve its nearest knowledge passages."""
 
+    if not isinstance(query, str):
+        raise TypeError("Query must be a string.")
+
     if not query.strip():
         raise ValueError("Query cannot be empty.")
 
-    if collection.count() == 0:
+    if isinstance(top_k, bool) or not isinstance(top_k, int):
+        raise TypeError("top_k must be a positive integer.")
+
+    if top_k <= 0:
+        raise ValueError("top_k must be a positive integer.")
+
+    collection_count = collection.count()
+
+    if collection_count == 0:
         raise ValueError("The ChromaDB collection is empty.")
 
     query_embedding = model.encode(
         [query],
         convert_to_numpy=True,
-        normalize_embeddings=True
+        normalize_embeddings=True,
     )[0]
 
     if query_embedding.shape != (384,):
@@ -65,28 +76,49 @@ def retrieve(query, model, collection, top_k=TOP_K):
 
     results = collection.query(
         query_embeddings=[query_embedding.tolist()],
-        n_results=min(top_k, collection.count()),
+        n_results=min(top_k, collection_count),
         include=[
             "documents",
             "metadatas",
-            "distances"
-        ]
+            "distances",
+        ],
     )
+
+    try:
+        ids = results["ids"][0]
+        documents = results["documents"][0]
+        metadatas = results["metadatas"][0]
+        distances = results["distances"][0]
+
+    except (KeyError, IndexError, TypeError) as exc:
+        raise ValueError(
+            "ChromaDB returned an invalid retrieval response."
+        ) from exc
+
+    result_lengths = {
+        len(ids),
+        len(documents),
+        len(metadatas),
+        len(distances),
+    }
+
+    if len(result_lengths) != 1:
+        raise ValueError(
+            "ChromaDB returned inconsistent retrieval results."
+        )
 
     hits = []
 
-    for i, chunk_id in enumerate(results["ids"][0]):
+    for i, chunk_id in enumerate(ids):
 
-        distance = float(results["distances"][0][i])
-
-        metadata = results["metadatas"][0][i]
+        distance = float(distances[i])
 
         hits.append({
             "chunk_id": chunk_id,
-            "document": results["documents"][0][i],
-            "metadata": metadata,
+            "document": documents[i],
+            "metadata": metadatas[i],
             "distance": distance,
-            "similarity": 1.0 - distance
+            "similarity": 1.0 - distance,
         })
 
     return hits

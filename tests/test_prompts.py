@@ -276,3 +276,29 @@ def test_rag_prompt_rejects_empty_question():
             log_evidence=[],
             question="   ",
         )
+def test_rag_prompt_handles_empty_retrieval_results():
+
+    prompt, evidence_ids = build_incident_prompt(
+        incident=sample_incident(),
+        log_evidence=[],
+        retrieved_passages=[],
+    )
+
+    data = json.loads(
+        prompt.split("\n\n", 2)[-1]
+    )
+
+    assert data["retrieved_troubleshooting_passages"] == []
+
+    assert data["source_reference_ids_allowed"] == []
+
+    assert (
+        data["investigation_requirements"]
+        ["retrieval_availability_rule"]
+    )
+
+    assert evidence_ids == {
+        "detector.statistical_baseline",
+        "detector.isolation_forest",
+        "features.block_summary",
+    }

@@ -167,6 +167,7 @@ def test_pipeline_endpoint_handles_missing_artifacts(
 def test_pipeline_endpoint_handles_internal_failure(
     client,
     monkeypatch,
+    caplog,
 ):
 
     def fake_pipeline(**kwargs):
@@ -185,3 +186,16 @@ def test_pipeline_endpoint_handles_internal_failure(
     )
 
     assert response.status_code == 500
+    assert response.json()["detail"] == (
+        "Pipeline execution failed. Check API logs."
+    )
+
+    assert (
+        "Complete TraceLens pipeline execution failed."
+        in caplog.text
+    )
+
+    assert (
+        "Simulated internal failure"
+        not in response.json()["detail"]
+    )
