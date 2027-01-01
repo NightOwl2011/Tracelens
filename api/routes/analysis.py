@@ -8,7 +8,12 @@ from api.schemas.analysis import (
 )
 
 from api.services.analysis import execute_analysis
+from api.schemas.analysis import (
+    PipelineRequest,
+    PipelineResponse,
+)
 
+from api.services.pipeline import run_end_to_end_pipeline
 
 logger = logging.getLogger(__name__)
 
@@ -59,4 +64,46 @@ def run_analysis(
         raise HTTPException(
             status_code=500,
             detail="Analysis could not be completed. Check API logs.",
+        )
+@router.post(
+    "/pipeline",
+    response_model=PipelineResponse,
+)
+def run_complete_pipeline(
+    request: PipelineRequest,
+):
+
+    try:
+
+        result = run_end_to_end_pipeline(
+            sample_size=request.sample_size,
+            random_state=request.random_state,
+            force_rebuild=request.force_rebuild,
+        )
+
+        return PipelineResponse(
+            status="completed",
+            **result,
+        )
+
+    except FileNotFoundError:
+
+        logger.exception(
+            "Required TraceLens pipeline artifact is missing."
+        )
+
+        raise HTTPException(
+            status_code=503,
+            detail="Required datasets or model artifacts are unavailable.",
+        )
+
+    except Exception:
+
+        logger.exception(
+            "Complete TraceLens pipeline execution failed."
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Pipeline execution failed. Check API logs.",
         )

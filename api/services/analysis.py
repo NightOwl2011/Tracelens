@@ -38,6 +38,8 @@ def execute_analysis(
     dataset_id: str,
     sample_size: int,
     random_state: int,
+    feature_data: pd.DataFrame | None = None,
+    split_name: str = "test",
 ):
     """
     Execute both existing anomaly detectors
@@ -46,36 +48,34 @@ def execute_analysis(
     Ground-truth test labels are never loaded.
     """
 
+         # ==========================================
+    # LOAD REQUIRED ARTIFACTS
+    # ==========================================
+
     required_files = [
-        X_TEST_FILE,
-        TEST_METADATA_FILE,
         BASELINE_PROFILE_FILE,
         MODEL_FILE,
         CONFIG_FILE,
     ]
 
+    # Prepared test files are needed only for the
+    # existing test-split workflow.
+    if feature_data is None:
+        required_files.extend([
+            X_TEST_FILE,
+            TEST_METADATA_FILE,
+        ])
+
     for file in required_files:
         if not file.is_file():
             raise FileNotFoundError(file)
 
-    # Load numerical test features.
-    X_test = pd.read_csv(X_TEST_FILE)
-
-    # Load identifiers only, never ground-truth labels.
-    metadata = pd.read_csv(
-        TEST_METADATA_FILE,
-        usecols=["BlockId"],
-        dtype={"BlockId": "string"},
-    )
-
-    # Load the previously saved statistical profile.
     profile = json.loads(
         BASELINE_PROFILE_FILE.read_text(
             encoding="utf-8"
         )
     )
 
-    # Load the previously trained Isolation Forest.
     model = load(MODEL_FILE)
 
     config = json.loads(
@@ -84,17 +84,83 @@ def execute_analysis(
         )
     )
 
-    # Verify feature schema.
     expected_features = config["feature_columns"]
 
-    if X_test.columns.tolist() != expected_features:
+    if config.get("feature_count") != len(expected_features):
         raise ValueError(
-            "Test feature columns do not match model configuration."
+            "Model configuration feature count mismatch."
         )
+
+    # ==========================================
+    # SELECT INPUT SOURCE
+    # ==========================================
+
+    if feature_data is None:
+
+        # Existing behaviour: use the prepared
+        # held-out test split.
+        X_test = pd.read_csv(X_TEST_FILE)
+
+        metadata = pd.read_csv(
+            TEST_METADATA_FILE,
+            usecols=["BlockId"],
+            dtype={"BlockId": "string"},
+        )
+
+    else:
+
+        # New behaviour: use reconstructed raw-log features.
+        if not isinstance(feature_data, pd.DataFrame):
+            raise TypeError(
+                "feature_data must be a Pandas DataFrame."
+            )
+
+        expected_input_columns = (
+            ["BlockId"] + expected_features
+        )
+
+        if feature_data.columns.tolist() != expected_input_columns:
+            raise ValueError(
+                "Reconstructed feature columns do not match "
+                "the expected BlockId + model feature schema."
+            )
+
+        # Keep identifiers separate from numerical features.
+        metadata = (
+            feature_data[["BlockId"]]
+            .copy()
+            .reset_index(drop=True)
+        )
+
+        metadata["BlockId"] = (
+            metadata["BlockId"].astype("string")
+        )
+
+        X_test = (
+            feature_data[expected_features]
+            .copy()
+            .reset_index(drop=True)
+        )
+
+    # ==========================================
+    # VALIDATE INPUT
+    # ==========================================
+
+    if not split_name.strip():
+        raise ValueError("split_name cannot be empty.")
 
     if len(X_test) != len(metadata):
         raise ValueError(
             "Test features and metadata are misaligned."
+        )
+
+    if X_test.empty:
+        raise ValueError("No feature records available.")
+
+    if sample_size > len(X_test):
+        raise ValueError(
+            f"Requested sample_size={sample_size}, "
+            f"but only {len(X_test)} records are available."
         )
 
     if metadata["BlockId"].isna().any():
@@ -304,7 +370,7 @@ def execute_analysis(
     dataset_record = {
         "dataset_id": dataset_id,
         "dataset_source": "LogHub HDFS_v1",
-        "split_name": "test",
+        "split_name": split_name,
         "total_records": len(X_test),
         "feature_names": expected_features,
         "created_at": created_at,

@@ -2,7 +2,12 @@
 import pytest
 
 import database.connection as connection_module
+from database.repository import (
+    get_incident,
+    list_incidents,
+)
 
+from api.schemas.incident import IncidentResponse
 from database.schema import initialize_database
 
 from database.repository import (
@@ -141,3 +146,49 @@ def test_generated_report_requires_data(sample_incident):
             sample_incident,
             status="generated",
         )
+def test_incident_retrieval_includes_persisted_report(
+    sample_incident,
+):
+
+    report = {
+        "summary": "An unusual HDFS block pattern was detected.",
+        "evidence_assessment": "insufficient",
+        "evidence": [],
+        "source_references": [],
+        "possible_causes": [],
+        "suggested_checks": [],
+        "uncertainty": "There is insufficient evidence to establish a root cause.",
+    }
+
+    update_incident_report(
+        sample_incident,
+        status="generated",
+        report=report,
+    )
+
+    # Verify individual incident retrieval.
+    incident = get_incident(sample_incident)
+
+    assert incident is not None
+
+    assert incident["report_status"] == "generated"
+
+    assert incident["report"] == report
+
+    # Verify that the API schema accepts the complete record.
+    response = IncidentResponse(**incident)
+
+    assert response.incident_id == sample_incident
+
+    assert response.report_status == "generated"
+
+    assert response.report.summary == report["summary"]
+
+    # Verify that incident history also includes report data.
+    incidents = list_incidents(run_id="test_run")
+
+    assert len(incidents) == 1
+
+    assert incidents[0]["report_status"] == "generated"
+
+    assert incidents[0]["report"] == report

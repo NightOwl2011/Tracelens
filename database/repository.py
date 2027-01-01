@@ -202,12 +202,20 @@ def run_exists(run_id: str) -> bool:
 
 
 def _incident_to_dict(row) -> dict[str, Any]:
-    """Convert a database row to the existing API structure."""
+    """Convert a database row to the complete incident API structure."""
 
     incident = dict(row)
 
     incident["features"] = json.loads(
         incident.pop("features_json")
+    )
+
+    report_json = incident.pop("report_json")
+
+    incident["report"] = (
+        json.loads(report_json)
+        if report_json is not None
+        else None
     )
 
     return incident
@@ -216,6 +224,9 @@ def _incident_to_dict(row) -> dict[str, Any]:
 INCIDENT_QUERY = """
     SELECT
         ir.incident_id,
+        ir.status AS report_status,
+        ir.report_json,
+
         ar.run_id,
         ar.block_id,
         ar.statistical_prediction,
@@ -224,6 +235,7 @@ INCIDENT_QUERY = """
         ar.anomaly_score,
         ar.decision_function,
         ar.features_json,
+
         ir.created_at
 
     FROM incident_reports AS ir

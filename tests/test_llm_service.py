@@ -550,3 +550,61 @@ def test_reports_for_run_reuses_rag_resources_once(
     assert "Missing heartbeat messages" in (
         client.last_kwargs["prompt"]
     )
+def test_pending_only_resume_skips_generated_reports(
+    monkeypatch,
+):
+
+    pending = sample_incident()
+    pending["report_status"] = "pending"
+
+    generated = sample_incident()
+    generated["incident_id"] = "incident-already-generated"
+    generated["report_status"] = "generated"
+
+    monkeypatch.setattr(
+        service,
+        "run_exists",
+        lambda run_id: True,
+    )
+
+    monkeypatch.setattr(
+        service,
+        "list_incidents",
+        lambda run_id=None: [generated, pending],
+    )
+
+    monkeypatch.setattr(
+        service,
+        "extract_block_evidence",
+        lambda **kwargs: {
+            "blk_123": sample_log()
+        },
+    )
+
+    updated_incidents = []
+
+    monkeypatch.setattr(
+        service,
+        "update_incident_report",
+        lambda incident_id, **kwargs:
+            updated_incidents.append(incident_id),
+    )
+
+    client = FakeLLMClient(
+        report=make_report()
+    )
+
+    results = service.generate_reports_for_run(
+        run_id="run-001",
+        llm_client=client,
+        log_path="unused-test-path",
+        report_statuses=("pending",),
+    )
+
+    assert len(results) == 1
+
+    assert results[0]["incident_id"] == "incident-001"
+
+    assert client.calls == 1
+
+    assert updated_incidents == ["incident-001"]

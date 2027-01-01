@@ -243,7 +243,8 @@ def generate_reports_for_run(
         [], tuple[Any, Any, Any]
     ] | None = None,
     incident_retriever: Callable[..., Mapping[str, Any]] | None = None,
-) -> list[dict[str, Any]]:
+    report_statuses: Sequence[str] | None = None,
+) -> list[dict[str, Any]]:    
     """
     Generate and persist structured RAG-powered reports
     for all incidents belonging to one analysis run.
@@ -259,7 +260,39 @@ def generate_reports_for_run(
         )
 
     incidents = list_incidents(run_id=run_id)
+        # Optionally select only reports in specified states.
+    if report_statuses is not None:
 
+        allowed_statuses = {
+            "pending",
+            "generated",
+            "failed",
+        }
+
+        requested_statuses = set(report_statuses)
+
+        invalid_statuses = (
+            requested_statuses - allowed_statuses
+        )
+
+        if invalid_statuses:
+            raise ValueError(
+                f"Invalid report statuses: {invalid_statuses}"
+            )
+
+        if any(
+            "report_status" not in incident
+            for incident in incidents
+        ):
+            raise ValueError(
+                "Incident repository must provide report_status."
+            )
+
+        incidents = [
+            incident
+            for incident in incidents
+            if incident["report_status"] in requested_statuses
+        ]
     if not incidents:
         return []
 

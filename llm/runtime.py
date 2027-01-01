@@ -50,6 +50,7 @@ def generate_reports_for_run_from_environment(
     run_id: str,
     log_path: str | Path = DEFAULT_LOG_PATH,
     max_lines_per_block: int = 5,
+    report_statuses: Sequence[str] | None = None,
 ) -> list[dict[str, Any]]:
     """
     Run RAG-powered incident report generation using
@@ -74,8 +75,9 @@ def generate_reports_for_run_from_environment(
             max_lines_per_block=max_lines_per_block,
 
             retrieval_resources_loader=load_retrieval_resources,
-
             incident_retriever=retrieve_for_incident,
+
+            report_statuses=report_statuses,
         )
 
     finally:
